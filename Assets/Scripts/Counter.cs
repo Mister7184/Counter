@@ -1,45 +1,83 @@
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
 
 public class Counter : MonoBehaviour
 {
-    [SerializeField] private TextMeshProUGUI _text;
     [SerializeField] private float _interval = 0.5f;
 
-    private int _count = 0;
-    private bool _isRun = false;
+    private int _count;
+    private WaitForSeconds _wait;
     private Coroutine _coroutine;
 
-    private void Start()
+    public event Action<int> Changed;
+
+    private void Awake()
     {
-        _text.text = _count.ToString("");
+        _wait = new WaitForSeconds(_interval);
     }
 
-    private void Update()
+    public void OnEnable()
     {
-        if (Input.GetMouseButtonDown(0)) 
+        InputReader.Clicked += OnClicked;
+    }
+
+    public void OnDisable()
+    {
+        InputReader.Clicked -= OnClicked;
+
+        StopCountingIfRunning();
+    }
+
+    private void OnClicked()
+    {
+        if (_coroutine == null)
         {
-            if (_isRun)
-            {
-                StopCoroutine(_coroutine);
-                _isRun = false;
-            }
-            else 
-            {
-                _coroutine = StartCoroutine(Increment());
-                _isRun = true;
-            }
+            StartCounting();
+        }
+        else
+        {
+            StopCounting();
         }
     }
 
-    private IEnumerator Increment() 
+    private void StartCounting()
     {
-        while (true) 
+        if (_coroutine != null)
+            return;
+
+        _coroutine = StartCoroutine(Run());
+    }
+
+    private void StopCounting()
+    {
+        if (_coroutine == null)
+            return;
+
+        StopCoroutine(_coroutine);
+        _coroutine = null;
+    }
+
+    private void StopCountingIfRunning()
+    {
+        if (_coroutine != null) 
+        {
+            StopCoroutine(_coroutine);
+            _coroutine = null;
+        }
+    }
+
+    private IEnumerator Run() 
+    {
+        while (enabled) 
         {
             _count++;
-            _text.text = _count.ToString("");
-            yield return new WaitForSeconds(_interval);
+            Changed?.Invoke(_count);
+
+            yield return _wait;
         }
     }
+
+    public int Value => _count;
 }
